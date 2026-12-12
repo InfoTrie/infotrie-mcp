@@ -1,0 +1,23 @@
+{
+  "name": "infotrie",
+  "description": "InfoTrie's financial data for AI agents: news and sentiment, prices, fundamentals, macro nowcasts, forecasts with track records, and custom scrapers, through the InfoTrie MCP server, with eight skills that say how to use it. Read-only; no investment advice.",
+  "version": "0.1.0",
+  "author": {
+    "name": "InfoTrie",
+    "url": "https://infotrie.com"
+  },
+  "homepage": "https://infotrie.com/docs/",
+  "repository": "https://github.com/InfoTrie/infotrie-mcp",
+  "license": "MIT",
+  "keywords": [
+    "finance",
+    "financial-data",
+    "market-intelligence",
+    "alternative-data",
+    "news-sentiment",
+    "nowcasting",
+    "point-in-time",
+    "mcp"
+  ],
+  "skills": "./skills/"
+}

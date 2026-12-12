@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "infotrie": {
+      "type": "http",
+      "url": "https://mcp.infotrie.com/mcp"
+    }
+  }
+}

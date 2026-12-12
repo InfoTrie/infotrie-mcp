@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "infotrie",
+  "description": "InfoTrie's MCP connector and Claude skills for financial data.",
+  "owner": {
+    "name": "InfoTrie",
+    "url": "https://infotrie.com"
+  },
+  "plugins": [
+    {
+      "name": "infotrie",
+      "description": "InfoTrie's financial data for AI agents: news and sentiment, prices, fundamentals, macro nowcasts, forecasts with track records, and custom scrapers, through the InfoTrie MCP server, with eight skills that say how to use it. Read-only; no investment advice.",
+      "source": "./",
+      "category": "data",
+      "homepage": "https://infotrie.com/docs/"
+    }
+  ]
+}
