@@ -2,9 +2,13 @@
 
 A thin adapter: it serves `widgets.json` and `apps.json`, and one endpoint per widget that
 reads the InfoTrie API and reshapes the answer for the widget. It stores nothing and holds
-no key of its own: each request carries the user's InfoTrie key in `X-API-Key`, the header
-the user sets when adding this backend to the Workspace, and the adapter passes it on to
+no key of its own: each request carries the user's InfoTrie key in `X-API-Key`, the
+credential the user gives the connection in the Workspace, and the adapter passes it on to
 `api.infotrie.com` only.
+
+The Workspace has no built-in table or chart type, so every widget but the news feed is an
+`html` widget: the plain request answers with a page, and `raw=true` with the rows behind it,
+which is what the Workspace's Agent reads.
 
 Prototype. See README.md for what was and was not tested.
 """
@@ -20,33 +24,20 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+
+import render
 
 HERE = Path(__file__).parent
 API_BASE = os.environ.get("INFOTRIE_API_BASE", "https://api.infotrie.com").rstrip("/")
 # Local development only: used when a request carries no X-API-Key header.
 FALLBACK_KEY = os.environ.get("INFOTRIE_API_KEY", "")
-ORIGINS = [
-    o.strip()
-    for o in os.environ.get(
-        "WORKSPACE_ORIGINS", "http://localhost:3000,https://pro.openbb.co"
-    ).split(",")
-    if o.strip()
-]
 
 NAMEID = re.compile(r"^(c|in|cm|cr|fx)_[A-Za-z0-9]{1,12}$")
 COMPANY_ID = re.compile(r"^c_[0-9]{1,9}$")
 NOWCAST_KEY = re.compile(r"^[a-z0-9-]{1,40}$")
 
 app = FastAPI(title="InfoTrie for FINOS Workspace", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
 # Tests replace this with a client on a mock transport.
 app.state.http = None
 
@@ -61,7 +52,7 @@ async def infotrie(request: Request, path: str, params: dict[str, Any] | None = 
     """GET one InfoTrie API route with the caller's key; pass refusals through as they are."""
     key = request.headers.get("x-api-key") or FALLBACK_KEY
     if not key:
-        raise HTTPException(401, "Add your InfoTrie API key as the X-API-Key header of this backend.")
+        raise HTTPException(401, "Give this connection your InfoTrie API key: key X-API-Key, location Header.")
     clean = {k: v for k, v in (params or {}).items() if v not in (None, "")}
     try:
         resp = await _client().get(path, params=clean, headers={"X-API-Key": key})
@@ -70,7 +61,7 @@ async def infotrie(request: Request, path: str, params: dict[str, Any] | None = 
     if resp.status_code >= 400:
         try:
             body = resp.json()
-            message = body.get("message") or body.get("error") or resp.text
+            message = body.get("message") or body.get("detail") or body.get("error") or resp.text
         except (ValueError, AttributeError):
             message = resp.text
         raise HTTPException(resp.status_code, f"InfoTrie API: {str(message)[:300]}")
@@ -108,6 +99,11 @@ def fmt(value: Any, digits: int = 2) -> str:
     return "n/a" if value is None else f"{value:.{digits}f}"
 
 
+def view(raw: bool, rows: list[dict[str, Any]], theme: str, body: str) -> Any:
+    """The rows for `raw=true` (the Agent, and the card's rows button); the page otherwise."""
+    return rows if raw else HTMLResponse(render.page(theme, body))
+
+
 # --- What the Workspace reads first -------------------------------------------------------
 
 
@@ -129,13 +125,15 @@ def apps() -> JSONResponse:
 # --- Sentiment ----------------------------------------------------------------------------
 
 
-@app.get("/sentiment_history")
+@app.get("/sentiment_history", response_model=None)
 async def sentiment_history(
     request: Request,
     entity: str = Query("AAPL"),
     start_date: date | None = None,
     end_date: date | None = None,
-) -> list[dict[str, Any]]:
+    theme: str = "dark",
+    raw: bool = False,
+) -> Any:
     """Daily news sentiment of one entity, oldest first. Days not yet computed are left out."""
     nameid = await resolve(request, entity)
     end = end_date or date.today()
@@ -170,7 +168,28 @@ async def sentiment_history(
                 }
             )
     rows.sort(key=lambda r: r["date"] or "")
-    return rows
+    if raw:
+        return rows
+    if not rows:
+        return view(raw, rows, theme, render.note(f"No sentiment published for {entity} between {start} and {end}."))
+    points = [
+        {
+            "date": r["date"],
+            "value": r["sentiment"],
+            "low": r["low"],
+            "high": r["high"],
+            "tip": f"{r['date']}: {fmt(r['sentiment'])} (low {fmt(r['low'])}, high {fmt(r['high'])}), "
+            + ("no article" if r["no_articles"] else f"{r['volume']} articles"),
+        }
+        for r in rows
+    ]
+    name = rows[-1]["name"] or entity
+    empty = sum(1 for r in rows if r["no_articles"])
+    caption = f"{name}: daily news sentiment, with the day's low to high as a band."
+    if empty:
+        caption += f" {empty} of {len(rows)} days had no article and read neutral by convention."
+    chart = render.line_chart(theme, points, label=f"Daily news sentiment of {name}")
+    return view(raw, rows, theme, chart + render.note(caption))
 
 
 async def _forecast(request: Request, entity: str, target: str, horizon: int) -> dict[str, Any]:
@@ -182,13 +201,15 @@ async def _forecast(request: Request, entity: str, target: str, horizon: int) ->
     )
 
 
-@app.get("/sentiment_forecast")
+@app.get("/sentiment_forecast", response_model=None)
 async def sentiment_forecast(
     request: Request,
     entity: str = Query("AAPL"),
     target: str = Query("sentiment", pattern="^(sentiment|buzz)$"),
     horizon: int = Query(10, ge=1, le=10),
-) -> list[dict[str, Any]]:
+    theme: str = "dark",
+    raw: bool = False,
+) -> Any:
     """Recent history, then the quantiles of each day ahead."""
     body = await _forecast(request, entity, target, horizon)
     rows = [
@@ -207,24 +228,49 @@ async def sentiment_forecast(
         }
         for p in body.get("points", [])
     ]
-    return rows
+    if raw:
+        return rows
+    observed = [r for r in rows if r["kind"] == "observed"]
+    points = [{"date": r["date"], "value": r["value"], "tip": f"{r['date']}: {fmt(r['value'])} observed"} for r in observed]
+    points += [
+        {
+            "date": r["date"],
+            "value": r["q50"],
+            "low": r["q05"],
+            "high": r["q95"],
+            "tip": f"{r['date']}: median {fmt(r['q50'])}, 90 % interval {fmt(r['q05'])} to {fmt(r['q95'])}",
+        }
+        for r in rows
+        if r["kind"] == "forecast"
+    ]
+    name = body.get("name") or entity
+    chart = render.line_chart(theme, points, label=f"{target} forecast of {name}", dashed_from=len(observed))
+    caption = (
+        f"{name}: observed {target}, then the forecast median (dashed) and its 90 % interval (band). "
+        f"Model served: {body.get('model', 'n/a')}, as of {body.get('asOf', 'n/a')}. "
+        "A statistical estimate of news sentiment, not of price."
+    )
+    return view(raw, rows, theme, chart + render.note(caption))
 
 
-@app.get("/sentiment_forecast_backtest")
+@app.get("/sentiment_forecast_backtest", response_model=None)
 async def sentiment_forecast_backtest(
     request: Request,
     entity: str = Query("AAPL"),
     target: str = Query("sentiment", pattern="^(sentiment|buzz)$"),
-) -> list[dict[str, str]]:
+    theme: str = "dark",
+    raw: bool = False,
+) -> Any:
     """How the model served did on its rolling-origin backtest, against the naive baseline."""
     body = await _forecast(request, entity, target, 1)
     bt = body.get("backtest") or {}
-    return [
+    rows = [
         {"label": "Model served", "value": str(body.get("model", "n/a")), "delta": f"as of {body.get('asOf', 'n/a')}"},
         {"label": "Skill vs naive", "value": fmt(bt.get("skill"), 3), "delta": f"{bt.get('origins', 0)} origins"},
         {"label": "Coverage of the 50 % band", "value": fmt(bt.get("coverage50")), "delta": "target 0.50"},
         {"label": "Coverage of the 90 % band", "value": fmt(bt.get("coverage90")), "delta": "target 0.90"},
     ]
+    return view(raw, rows, theme, render.cards(rows))
 
 
 @app.get("/news")
@@ -266,8 +312,10 @@ async def news(
 # --- Macro nowcasts -----------------------------------------------------------------------
 
 
-@app.get("/nowcasts")
-async def nowcasts(request: Request, country: str = Query("", max_length=3)) -> list[dict[str, Any]]:
+@app.get("/nowcasts", response_model=None)
+async def nowcasts(
+    request: Request, country: str = Query("", max_length=3), theme: str = "dark", raw: bool = False
+) -> Any:
     """The nowcasts served, optionally for one country."""
     body = await infotrie(request, "/api/forecasts/nowcasts")
     rows = [
@@ -282,7 +330,8 @@ async def nowcasts(request: Request, country: str = Query("", max_length=3)) -> 
     ]
     if country:
         rows = [r for r in rows if (r["country"] or "").upper() == country.upper()]
-    return rows
+    columns = [("key", "Key"), ("country", "Country"), ("target", "Target"), ("frequency", "Frequency"), ("indicators", "Indicators")]
+    return view(raw, rows, theme, render.table(rows, columns))
 
 
 @app.get("/nowcast_options")
@@ -292,27 +341,30 @@ async def nowcast_options(request: Request) -> list[dict[str, str]]:
     return [{"label": f"{n.get('country')} · {n.get('target')}", "value": n.get("key")} for n in body]
 
 
-@app.get("/nowcast")
-async def nowcast(request: Request, key: str = Query("us-cpi")) -> list[dict[str, str]]:
+@app.get("/nowcast", response_model=None)
+async def nowcast(request: Request, key: str = Query("us-cpi"), theme: str = "dark", raw: bool = False) -> Any:
     """The nowcast of the period not yet published: median and 90 % interval."""
     if not NOWCAST_KEY.match(key):
         raise HTTPException(400, "Unknown nowcast key.")
     body = await infotrie(request, f"/api/forecasts/nowcasts/{key}")
     period = body.get("quarter") or "n/a"
-    return [
+    rows = [
         {"label": f"{body.get('target', key)} · {period}", "value": fmt(body.get("q50")), "delta": "median"},
         {"label": "90 % interval", "value": f"{fmt(body.get('q05'))} to {fmt(body.get('q95'))}", "delta": f"as of {body.get('asOf', 'n/a')}"},
         {"label": "Model served", "value": str(body.get("model", "n/a")), "delta": "with news sentiment" if body.get("sentimentUsed") else "without news sentiment"},
     ]
+    return view(raw, rows, theme, render.cards(rows))
 
 
-@app.get("/nowcast_contributions")
-async def nowcast_contributions(request: Request, key: str = Query("us-cpi")) -> list[dict[str, Any]]:
+@app.get("/nowcast_contributions", response_model=None)
+async def nowcast_contributions(
+    request: Request, key: str = Query("us-cpi"), theme: str = "dark", raw: bool = False
+) -> Any:
     """What each indicator adds to the nowcast."""
     if not NOWCAST_KEY.match(key):
         raise HTTPException(400, "Unknown nowcast key.")
     body = await infotrie(request, f"/api/forecasts/nowcasts/{key}")
-    return [
+    rows = [
         {
             "indicator": c.get("indicator"),
             "estimate": c.get("estimate"),
@@ -321,3 +373,5 @@ async def nowcast_contributions(request: Request, key: str = Query("us-cpi")) ->
         }
         for c in body.get("contributions") or []
     ]
+    columns = [("indicator", "Indicator"), ("estimate", "Estimate"), ("slope", "Slope"), ("months_known", "Months known")]
+    return view(raw, rows, theme, render.table(rows, columns))

@@ -2,25 +2,86 @@
   {
     "name": "InfoTrie news sentiment",
     "description": "Daily news sentiment, its forecast with a published backtest, the latest articles and macro nowcasts, from the InfoTrie API. Statistical estimates, not investment advice.",
+    "templateId": "infotrie-news-sentiment",
     "allowCustomization": true,
     "tabs": {
       "sentiment": {
         "id": "sentiment",
         "name": "Sentiment",
         "layout": [
-          { "i": "infotrie_sentiment_history", "x": 0, "y": 0, "w": 24, "h": 14 },
-          { "i": "infotrie_news", "x": 24, "y": 0, "w": 16, "h": 33 },
-          { "i": "infotrie_sentiment_forecast_backtest", "x": 0, "y": 14, "w": 24, "h": 5 },
-          { "i": "infotrie_sentiment_forecast", "x": 0, "y": 19, "w": 24, "h": 14 }
+          {
+            "i": "infotrie_sentiment_history",
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 13,
+            "groups": [
+              "Group 1"
+            ]
+          },
+          {
+            "i": "infotrie_news",
+            "x": 24,
+            "y": 0,
+            "w": 16,
+            "h": 32,
+            "groups": [
+              "Group 1"
+            ]
+          },
+          {
+            "i": "infotrie_sentiment_forecast_backtest",
+            "x": 0,
+            "y": 13,
+            "w": 24,
+            "h": 6,
+            "groups": [
+              "Group 1"
+            ]
+          },
+          {
+            "i": "infotrie_sentiment_forecast",
+            "x": 0,
+            "y": 19,
+            "w": 24,
+            "h": 13,
+            "groups": [
+              "Group 1"
+            ]
+          }
         ]
       },
       "macro": {
         "id": "macro",
         "name": "Macro nowcasts",
         "layout": [
-          { "i": "infotrie_nowcast", "x": 0, "y": 0, "w": 20, "h": 5 },
-          { "i": "infotrie_nowcast_contributions", "x": 20, "y": 0, "w": 20, "h": 10 },
-          { "i": "infotrie_nowcasts", "x": 0, "y": 10, "w": 40, "h": 12 }
+          {
+            "i": "infotrie_nowcast",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 7,
+            "groups": [
+              "Group 2"
+            ]
+          },
+          {
+            "i": "infotrie_nowcast_contributions",
+            "x": 20,
+            "y": 0,
+            "w": 20,
+            "h": 10,
+            "groups": [
+              "Group 2"
+            ]
+          },
+          {
+            "i": "infotrie_nowcasts",
+            "x": 0,
+            "y": 10,
+            "w": 40,
+            "h": 12
+          }
         ]
       }
     },
@@ -29,27 +90,27 @@
         "name": "Group 1",
         "type": "param",
         "paramName": "entity",
-        "defaultValue": "AAPL",
-        "widgetIds": [
-          "infotrie_sentiment_history",
-          "infotrie_news",
-          "infotrie_sentiment_forecast_backtest",
-          "infotrie_sentiment_forecast"
-        ]
+        "defaultValue": "AAPL"
       },
       {
         "name": "Group 2",
-        "type": "param",
+        "type": "endpointParam",
         "paramName": "key",
-        "defaultValue": "us-cpi",
-        "widgetIds": ["infotrie_nowcast", "infotrie_nowcast_contributions"]
+        "defaultValue": "us-cpi"
       }
     ],
     "prompts": [
       "Describe how news sentiment on this company moved over the period shown, and name the days with no article.",
-      "Which articles in the feed line up with the largest daily change in sentiment?",
       "How reliable is the sentiment forecast shown, judging by its backtest against the naive baseline?",
       "What is the current nowcast and which indicator contributes most to it?"
+    ],
+    "mcpServers": [
+      {
+        "name": "InfoTrie",
+        "description": "InfoTrie's data tools: news and sentiment, prices, fundamentals, nowcasts and forecasts",
+        "url": "https://mcp.infotrie.com/mcp",
+        "authType": "oauth"
+      }
     ]
   }
 ]

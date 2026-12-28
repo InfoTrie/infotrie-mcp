@@ -2,33 +2,42 @@
 
 A small data backend that puts InfoTrie's news sentiment, sentiment forecasts and macro
 nowcasts in [FINOS Workspace](https://github.com/finos-labs/finos-workspace), the open-source
-desktop that was OpenBB Workspace until November 2026.
+self-hosted workspace that was OpenBB Workspace until November 2026.
 
 It is an adapter, not a data store: each widget calls one endpoint here, which reads the
 [InfoTrie API](https://infotrie.com/docs/) with **your** key and reshapes the answer.
 
-> **Status: prototype.** The endpoints are tested offline against the shapes the InfoTrie
-> API returns. It has **not yet been loaded in a running FINOS Workspace**. See
+> **Status: prototype.** It was loaded in FINOS Workspace `v0.1.0` (released images, Docker
+> Compose) on 2026-12-28, with a stand-in for the InfoTrie API serving invented data. It has
+> **not yet been run with a real InfoTrie key**. See
 > [What is and is not tested](#what-is-and-is-not-tested).
+
+![The Sentiment tab in FINOS Workspace, with invented data](docs/sentiment-tab.png)
 
 ## What you get
 
 One app, *InfoTrie news sentiment*, with two tabs and seven widgets:
 
-| Widget | Type | InfoTrie API route |
+| Widget | Shown as | InfoTrie API route |
 |---|---|---|
-| News sentiment history | table with a line chart | `GET /api/news/sentiment_history` |
-| Sentiment forecast | table with a line chart | `GET /api/forecasts/companies/{itrieId}` |
-| Forecast backtest | metric | same route, its `backtest` block |
+| News sentiment history | line chart with a low-to-high band | `GET /api/news/sentiment_history` |
+| Sentiment forecast | line chart with a 90 % interval | `GET /api/forecasts/companies/{itrieId}` |
+| Forecast backtest | four cards | same route, its `backtest` block |
 | Latest news | news feed | `GET /api/news/articles` |
 | Macro nowcasts served | table | `GET /api/forecasts/nowcasts` |
-| Macro nowcast | metric | `GET /api/forecasts/nowcasts/{key}` |
+| Macro nowcast | three cards | `GET /api/forecasts/nowcasts/{key}` |
 | Nowcast contributions | table | same route, its `contributions` block |
+
+FINOS Workspace draws five widget types itself (Markdown, HTML, news feed, PDF, iframe) and
+has no built-in table or chart. So every widget here but the news feed is an `html` widget
+with `"raw": true`: the plain request answers with a page in the Workspace's theme, drawn
+without any script, and `raw=true` answers with the rows behind it. The rows are what the
+card's database button shows and what the Workspace's Agent reads.
 
 The sentiment widgets share one `entity` parameter: a ticker, a company name, or an InfoTrie
 id (`c_84` a company, `in_9` an index, `cm_` a commodity, `cr_` a crypto currency, `fx_` a
 forex pair). A ticker or a name is resolved with `GET /api/companies/search`. The forecast
-widgets take companies only.
+widgets take companies only. The two nowcast widgets share the `key` parameter.
 
 Sentiment forecasts are about news sentiment, not prices. Nowcasts are statistical estimates,
 not the figure that will be published. Nothing here is investment advice.
@@ -43,26 +52,34 @@ pip install -r requirements.txt
 ```
 
 ```bash
-uvicorn app:app --port 7779
+uvicorn app:app --host 0.0.0.0 --port 7779
 ```
 
-Then, in the Workspace, add a data backend:
+The Workspace's API calls the backend from its own container, not from your browser, so the
+backend must listen on an address that container can reach: `0.0.0.0` here, and
+`http://host.docker.internal:7779` or the Docker network's gateway as the address below. No
+CORS setting is needed.
 
-- **URL**: `http://localhost:7779`
-- **Custom header**: `X-API-Key`, with your InfoTrie key as its value
+In the Workspace, open **Connections**, then **Connect Backend**:
 
-The app *InfoTrie news sentiment* then appears with its widgets.
+- **Name**: `InfoTrie`
+- **Endpoint URL**: the backend's address
+- **Add Authentication**: key `X-API-Key`, value your InfoTrie key, location **Header**
+- **Test**, which should answer *7 Widgets found, 1 App found, 3 Prompts found, 1 MCP Server
+  found*, then **Add** and **Open App**
 
 | Environment variable | Default | Purpose |
 |---|---|---|
-| `WORKSPACE_ORIGINS` | `http://localhost:3000,https://pro.openbb.co` | Origins allowed by CORS, comma-separated: the address your Workspace is served from |
 | `INFOTRIE_API_BASE` | `https://api.infotrie.com` | The InfoTrie API |
 | `INFOTRIE_API_KEY` | none | Local development only: the key used when a request carries no `X-API-Key` |
 
 ## How the key is handled
 
-- The backend has no key of its own. It reads `X-API-Key` on each request and sends it to the
-  InfoTrie API, and nowhere else. It does not log it or store it.
+- The backend has no key of its own. The Workspace stores the connection's credential
+  encrypted on its server and adds it to each request; the backend reads `X-API-Key` and
+  sends it to the InfoTrie API, and nowhere else. It does not log it or store it.
+- The Workspace also sends the signed-in user's email in `X-Workspace-User`. The backend
+  does not read it and does not pass it on.
 - Every widget refresh is a real API call, metered on your plan like any other.
 - A refusal from the API (`401`, `403`, `429`, `422`…) reaches the widget with its status and
   message, so a plan that lacks an API reads as a refusal, never as an empty chart.
@@ -71,12 +88,12 @@ The app *InfoTrie news sentiment* then appears with its widgets.
 
 ## With the InfoTrie MCP server
 
-Five widgets carry an `mcp_tool` block naming the tool of the
-[InfoTrie MCP server](../README.md) that returns the same data (`news_sentiment_history`,
-`company_forecast`, `news_articles`, `nowcasts_list`, `nowcast_get`). OpenBB Workspace used that
-block to let its assistant cite a widget's data through the connected MCP server; the server
-must be connected under the name `infotrie`. Whether FINOS Workspace reads the block is not
-confirmed.
+`apps.json` declares the [InfoTrie MCP server](../README.md) in `mcpServers`, so connecting
+the backend adds it to the user's MCP servers in the Workspace, where they sign in to it. Two
+widgets carry an `mcp_tool` link to the tool that returns the same data: `nowcast_get`, with
+the widget's `key`, and `nowcasts_list`. The sentiment widgets carry none, because their
+`entity` accepts a ticker or a name while the tools take an InfoTrie id; the Agent reads
+those widgets through their rows.
 
 ## What is and is not tested
 
@@ -84,34 +101,46 @@ confirmed.
 pip install pytest && pytest tests
 ```
 
-Tested, offline, with the InfoTrie API replaced by canned answers:
+Tested offline, with the InfoTrie API replaced by canned answers (12 tests):
 
-- `widgets.json` and `apps.json` are consistent with the code: every widget endpoint exists,
-  every declared parameter is read, every layout item and group names a real widget;
-- each endpoint's output shape: rows for tables, `label`/`value`/`delta` strings for metrics,
-  `title`/`date`/`author`/`excerpt`/`body` for the news feed;
+- `widgets.json` and `apps.json` are consistent with the code: built-in widget types only,
+  every widget endpoint exists, every declared parameter is read, every layout item, group
+  and MCP link names something real;
+- each endpoint answers the plain request with a themed page that holds no script, and
+  `raw=true` with rows; values from the API are escaped;
 - days are converted from `dd-MM-yyyy` to ISO, days not yet computed are dropped, and a day
   with no article keeps its `no_articles` flag;
 - refusals pass through, and no call is made without a key.
 
+Tested in a running FINOS Workspace `v0.1.0`, against a stand-in API with invented data:
+
+- `widgets.json` validates against the Workspace's own JSON Schema;
+- the connection test passes with **Validate widgets** on, and the app opens with both tabs
+  laid out as declared;
+- the charts, cards, tables and news feed render in the dark theme; the linked parameters
+  change the widgets of their group; an API refusal shows in the widget;
+- the Workspace asks each `html` widget for its rows with `raw=true`;
+- the InfoTrie MCP server appears under **AI → MCP Servers**, waiting for the user to connect.
+
 Not tested:
 
-- **Loading in a running FINOS Workspace.** `widgets.json` and `apps.json` follow the
-  [OpenBB Workspace reference](https://docs.openbb.co/workspace/developers/json-specs/widgets-json-reference);
-  the FINOS repository's README does not yet document the format, so field names may need
-  adjusting to its `v0.1.0`.
 - **A live call with a real key.** The canned answers reproduce what the production API
   returned on 2026-12-28 for sentiment history, forecasts and the nowcast list.
 - **The article fields of the news feed.** The public API description gives no item schema
   for `GET /api/news/articles`, and no article was available to look at; the feed reads
   `title`, `teaser`, `url`, `sentiment`, `relevance`, `source` and a publication time, and
   leaves blank what it does not find.
+- **Signing in to the MCP server from the Workspace**, and the Agent answering from the
+  widgets: the test stack had no route to `mcp.infotrie.com` and no model configured.
+- **The light theme**, in the Workspace itself.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `app.py` | The backend (FastAPI) |
+| `app.py` | The backend (FastAPI): one endpoint per widget |
+| `render.py` | The HTML pages: cards, tables and line charts, without script |
 | `widgets.json` | The widgets: type, endpoint, parameters, columns |
 | `apps.json` | The app: tabs, layout, parameter groups, prompts |
 | `tests/test_app.py` | The offline tests |
+| `docs/` | Screenshots, taken with invented data |

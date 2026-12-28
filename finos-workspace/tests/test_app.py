@@ -88,26 +88,38 @@ def client():
     return TestClient(backend.app, headers={"X-API-Key": "itk_live_test"})
 
 
+BUILT_IN_TYPES = {"markdown", "html", "newsfeed", "pdf", "iframe"}  # the Workspace draws no table or chart
+
+
 def test_manifests_are_consistent():
     routes = {r.path: r.endpoint for r in backend.app.routes if hasattr(r, "endpoint")}
+    servers = {s["name"] for app_def in APPS for s in app_def.get("mcpServers", [])}
     for wid, w in WIDGETS.items():
         assert w["name"] and w["description"]
+        assert w["type"] in BUILT_IN_TYPES
         assert w["gridData"]["w"] <= 40 and w["gridData"]["h"] <= 100
         endpoint = routes["/" + w["endpoint"]]
         accepted = set(inspect.signature(endpoint).parameters) - {"request"}
         declared = {p["paramName"] for p in w.get("params", [])}
         assert declared <= accepted, f"{wid}: {declared - accepted} is not read by /{w['endpoint']}"
+        assert "raw" not in declared and "theme" not in declared  # reserved by the Workspace
+        if w["type"] == "html":
+            assert w["raw"] is True and {"raw", "theme"} <= accepted
         for p in w.get("params", []):
             if "optionsEndpoint" in p:
                 assert "/" + p["optionsEndpoint"] in routes
+        if "mcp_tool" in w:
+            assert w["mcp_tool"]["mcp_server"] in servers
+            for value in w["mcp_tool"].get("args", {}).values():
+                assert value.lstrip("$") in declared
     for app_def in APPS:
+        groups = {g["name"]: g["paramName"] for g in app_def["groups"]}
         for tab in app_def["tabs"].values():
             for item in tab["layout"]:
                 assert item["i"] in WIDGETS
                 assert item["x"] + item["w"] <= 40
-        for group in app_def["groups"]:
-            for wid in group["widgetIds"]:
-                assert group["paramName"] in {p["paramName"] for p in WIDGETS[wid]["params"]}
+                for name in item.get("groups", []):
+                    assert groups[name] in {p["paramName"] for p in WIDGETS[item["i"]]["params"]}
 
 
 def test_manifests_are_served(client):
@@ -116,7 +128,7 @@ def test_manifests_are_served(client):
 
 
 def test_sentiment_history_by_ticker(client):
-    rows = client.get("/sentiment_history", params={"entity": "AAPL"}).json()
+    rows = client.get("/sentiment_history", params={"entity": "AAPL", "raw": "true"}).json()
     assert [r["date"] for r in rows] == ["2026-12-23", "2026-12-24"]  # ISO, oldest first, null day dropped
     assert rows[1]["no_articles"] is True and rows[0]["no_articles"] is False
     call = next(r for r in seen if r.url.path == "/api/news/sentiment_history")
@@ -125,17 +137,17 @@ def test_sentiment_history_by_ticker(client):
 
 
 def test_sentiment_history_by_index_id_skips_the_search(client):
-    rows = client.get("/sentiment_history", params={"entity": "in_9"}).json()
+    rows = client.get("/sentiment_history", params={"entity": "in_9", "raw": "true"}).json()
     assert rows[0]["name"] == "S&P 500" and rows[0]["date"] == "2026-12-23"
     assert all(r.url.path != "/api/companies/search" for r in seen)
     assert "timezone" not in seen[0].url.params
 
 
 def test_forecast_rows_and_backtest(client):
-    rows = client.get("/sentiment_forecast", params={"entity": "c_84", "horizon": 1}).json()
+    rows = client.get("/sentiment_forecast", params={"entity": "c_84", "horizon": 1, "raw": "true"}).json()
     assert [r["kind"] for r in rows] == ["observed", "observed", "forecast"]
     assert rows[-1]["q50"] == 5.4
-    metrics = client.get("/sentiment_forecast_backtest", params={"entity": "c_84"}).json()
+    metrics = client.get("/sentiment_forecast_backtest", params={"entity": "c_84", "raw": "true"}).json()
     assert metrics[0]["value"] == "naive" and metrics[1]["value"] == "0.167"
     assert all(isinstance(v, str) for m in metrics for v in m.values())
 
@@ -152,12 +164,29 @@ def test_news_feed(client):
 
 
 def test_nowcasts(client):
-    assert [r["key"] for r in client.get("/nowcasts", params={"country": "fr"}).json()] == ["fr-gdp"]
+    assert [r["key"] for r in client.get("/nowcasts", params={"country": "fr", "raw": "true"}).json()] == ["fr-gdp"]
     assert client.get("/nowcast_options").json()[0] == {"label": "US · Inflation Rate|mom", "value": "us-cpi"}
-    metrics = client.get("/nowcast", params={"key": "us-cpi"}).json()
+    metrics = client.get("/nowcast", params={"key": "us-cpi", "raw": "true"}).json()
     assert metrics[0] == {"label": "Inflation Rate|mom · 2026-12", "value": "0.25", "delta": "median"}
     assert metrics[1]["value"] == "0.10 to 0.40"
-    assert client.get("/nowcast_contributions", params={"key": "us-cpi"}).json()[0]["months_known"] == 1
+    assert client.get("/nowcast_contributions", params={"key": "us-cpi", "raw": "true"}).json()[0]["months_known"] == 1
+
+
+def test_plain_request_answers_with_a_themed_page(client):
+    for path in ("/sentiment_history", "/sentiment_forecast", "/sentiment_forecast_backtest", "/nowcasts", "/nowcast", "/nowcast_contributions"):
+        dark = client.get(path, params={"theme": "dark"})
+        light = client.get(path, params={"theme": "light"})
+        assert dark.headers["content-type"].startswith("text/html"), path
+        assert "#0b2432" in dark.text and "#ffffff" in light.text, path
+        assert "<script" not in dark.text
+    chart = client.get("/sentiment_history", params={"entity": "AAPL"}).text
+    assert "<svg" in chart and "1 of 2 days had no article" in chart
+
+
+def test_values_from_the_api_are_escaped(client, monkeypatch):
+    monkeypatch.setitem(NOWCASTS[0], "target", "<img src=x onerror=alert(1)>")
+    page = client.get("/nowcasts").text
+    assert "<img" not in page and "&lt;img" in page
 
 
 def test_upstream_refusals_pass_through(client):
