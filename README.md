@@ -14,7 +14,9 @@ This repository is the connector's public home. It holds:
 - the server's address and how to connect to it;
 - the list of tools;
 - eight Claude skills that say how to use the tools well;
-- a Claude Code plugin that installs both the connector and the skills.
+- a Claude Code plugin that installs both the connector and the skills;
+- a prototype [data backend for FINOS Workspace](finos-workspace/README.md), which shows InfoTrie's
+  sentiment, forecasts and nowcasts as widgets.
 
 The server itself is operated by InfoTrie and is not open source.
 

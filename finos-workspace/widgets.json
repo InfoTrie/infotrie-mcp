@@ -1,0 +1,244 @@
+{
+  "infotrie_sentiment_history": {
+    "name": "News sentiment history",
+    "description": "Daily news sentiment of one company, index, commodity, crypto currency or forex pair over a period: mean, low, high, buzz and article count per day. A day flagged no_articles had no article counted and is neutral by convention.",
+    "category": "InfoTrie",
+    "subCategory": "Sentiment",
+    "type": "html",
+    "endpoint": "sentiment_history",
+    "gridData": {
+      "w": 24,
+      "h": 13
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "params": [
+      {
+        "paramName": "entity",
+        "type": "text",
+        "label": "Entity",
+        "description": "A ticker, a company name, or an InfoTrie id: c_84 a company, in_9 an index, cm_ a commodity, cr_ a crypto currency, fx_ a forex pair",
+        "value": "AAPL"
+      },
+      {
+        "paramName": "start_date",
+        "type": "date",
+        "label": "From",
+        "description": "First day, yyyy-MM-dd",
+        "value": "$currentDate-3M"
+      },
+      {
+        "paramName": "end_date",
+        "type": "date",
+        "label": "To",
+        "description": "Last day, yyyy-MM-dd",
+        "value": "$currentDate"
+      }
+    ]
+  },
+  "infotrie_sentiment_forecast": {
+    "name": "Sentiment forecast",
+    "description": "One company's news sentiment or buzz 1 to 10 days ahead, as five quantiles per day, after its recent observed values. A statistical estimate of news sentiment, not of price; not investment advice.",
+    "category": "InfoTrie",
+    "subCategory": "Forecasts",
+    "type": "html",
+    "endpoint": "sentiment_forecast",
+    "gridData": {
+      "w": 24,
+      "h": 13
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "params": [
+      {
+        "paramName": "entity",
+        "type": "text",
+        "label": "Company",
+        "description": "A ticker, a company name, or an InfoTrie company id such as c_84",
+        "value": "AAPL"
+      },
+      {
+        "paramName": "target",
+        "type": "text",
+        "label": "Target",
+        "description": "sentiment or buzz",
+        "value": "sentiment",
+        "options": [
+          {
+            "label": "Sentiment",
+            "value": "sentiment"
+          },
+          {
+            "label": "Buzz",
+            "value": "buzz"
+          }
+        ]
+      },
+      {
+        "paramName": "horizon",
+        "type": "number",
+        "label": "Days ahead",
+        "description": "1 to 10",
+        "value": 10
+      }
+    ]
+  },
+  "infotrie_sentiment_forecast_backtest": {
+    "name": "Forecast backtest",
+    "description": "How the forecast model served for one company did on its rolling-origin backtest: skill against the naive baseline, and coverage of the 50 % and 90 % bands.",
+    "category": "InfoTrie",
+    "subCategory": "Forecasts",
+    "type": "html",
+    "endpoint": "sentiment_forecast_backtest",
+    "gridData": {
+      "w": 24,
+      "h": 6
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "params": [
+      {
+        "paramName": "entity",
+        "type": "text",
+        "label": "Company",
+        "description": "A ticker, a company name, or an InfoTrie company id such as c_84",
+        "value": "AAPL"
+      },
+      {
+        "paramName": "target",
+        "type": "text",
+        "label": "Target",
+        "description": "sentiment or buzz",
+        "value": "sentiment",
+        "options": [
+          {
+            "label": "Sentiment",
+            "value": "sentiment"
+          },
+          {
+            "label": "Buzz",
+            "value": "buzz"
+          }
+        ]
+      }
+    ]
+  },
+  "infotrie_news": {
+    "name": "Latest news",
+    "description": "The newest articles about one company, index, commodity, crypto currency or forex pair, each with its sentiment and a link to the publisher.",
+    "category": "InfoTrie",
+    "subCategory": "News",
+    "type": "newsfeed",
+    "endpoint": "news",
+    "gridData": {
+      "w": 16,
+      "h": 32
+    },
+    "source": "InfoTrie",
+    "params": [
+      {
+        "paramName": "entity",
+        "type": "text",
+        "label": "Entity",
+        "description": "A ticker, a company name, or an InfoTrie id: c_84 a company, in_9 an index, cm_ a commodity, cr_ a crypto currency, fx_ a forex pair",
+        "value": "AAPL"
+      },
+      {
+        "paramName": "days",
+        "type": "number",
+        "label": "Days back",
+        "description": "1 to 365",
+        "value": 30
+      },
+      {
+        "paramName": "count",
+        "type": "number",
+        "label": "Articles",
+        "description": "1 to 50",
+        "value": 20
+      }
+    ]
+  },
+  "infotrie_nowcasts": {
+    "name": "Macro nowcasts served",
+    "description": "The macro nowcasts InfoTrie serves, by country: GDP, inflation, unemployment and payrolls, with the indicators each one reads.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "html",
+    "endpoint": "nowcasts",
+    "gridData": {
+      "w": 40,
+      "h": 12
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "mcp_tool": {
+      "mcp_server": "InfoTrie",
+      "tool_id": "nowcasts_list"
+    },
+    "params": [
+      {
+        "paramName": "country",
+        "type": "text",
+        "label": "Country",
+        "description": "A country code such as US, or EU for the euro area; empty for every country",
+        "value": ""
+      }
+    ]
+  },
+  "infotrie_nowcast": {
+    "name": "Macro nowcast",
+    "description": "The nowcast of the period not yet published for one target: median, 90 % interval and the model served. A statistical estimate, not the figure that will be published.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "html",
+    "endpoint": "nowcast",
+    "gridData": {
+      "w": 20,
+      "h": 7
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "mcp_tool": {
+      "mcp_server": "InfoTrie",
+      "tool_id": "nowcast_get",
+      "args": {
+        "key": "$key"
+      }
+    },
+    "params": [
+      {
+        "paramName": "key",
+        "type": "endpoint",
+        "label": "Nowcast",
+        "description": "The key of a nowcast, such as us-cpi; the list comes from the nowcasts served",
+        "value": "us-cpi",
+        "optionsEndpoint": "nowcast_options"
+      }
+    ]
+  },
+  "infotrie_nowcast_contributions": {
+    "name": "Nowcast contributions",
+    "description": "What each indicator adds to one macro nowcast, and how many months of it are already published.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "html",
+    "endpoint": "nowcast_contributions",
+    "gridData": {
+      "w": 20,
+      "h": 10
+    },
+    "source": "InfoTrie",
+    "raw": true,
+    "params": [
+      {
+        "paramName": "key",
+        "type": "endpoint",
+        "label": "Nowcast",
+        "description": "The key of a nowcast, such as us-cpi; the list comes from the nowcasts served",
+        "value": "us-cpi",
+        "optionsEndpoint": "nowcast_options"
+      }
+    ]
+  }
+}
