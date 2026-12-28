@@ -8,8 +8,7 @@ It is an adapter, not a data store: each widget calls one endpoint here, which r
 [InfoTrie API](https://infotrie.com/docs/) with **your** key and reshapes the answer.
 
 > **Status: prototype.** It was loaded in FINOS Workspace `v0.1.0` (released images, Docker
-> Compose) on 2026-12-28, with a stand-in for the InfoTrie API serving invented data. It has
-> **not yet been run with a real InfoTrie key**. See
+> Compose) on 2026-12-28 and run against the production InfoTrie API with a real key. See
 > [What is and is not tested](#what-is-and-is-not-tested).
 
 ![The Sentiment tab in FINOS Workspace, with invented data](docs/sentiment-tab.png)
@@ -36,7 +35,7 @@ card's database button shows and what the Workspace's Agent reads.
 
 The sentiment widgets share one `entity` parameter: a ticker, a company name, or an InfoTrie
 id (`c_84` a company, `in_9` an index, `cm_` a commodity, `cr_` a crypto currency, `fx_` a
-forex pair). A ticker or a name is resolved with `GET /api/companies/search`. The forecast
+forex pair). A ticker or a name is resolved with `GET /api/idata/search_company`. The forecast
 widgets take companies only. The two nowcast widgets share the `key` parameter.
 
 Sentiment forecasts are about news sentiment, not prices. Nowcasts are statistical estimates,
@@ -122,14 +121,21 @@ Tested in a running FINOS Workspace `v0.1.0`, against a stand-in API with invent
 - the Workspace asks each `html` widget for its rows with `raw=true`;
 - the InfoTrie MCP server appears under **AI → MCP Servers**, waiting for the user to connect.
 
+Tested against the production InfoTrie API with a real key, on 2026-12-28, through the same
+Workspace:
+
+- a ticker or a name resolves to its company, and the history, backtest and news widgets show
+  real data; the article fields of the news feed (`title`, `teaser`, `url`, `sentiment`,
+  `relevance`, `domain`, `published_at`) are the ones the feed reads;
+- the list of nowcasts and its drop-down load;
+- the API's refusals show in the widgets. That day it refused every nowcast ("Not enough
+  published months to evaluate a nowcast") and every forecast beyond 3 days ("Not enough
+  history to forecast"), and served 29 days of company sentiment.
+
 Not tested:
 
-- **A live call with a real key.** The canned answers reproduce what the production API
-  returned on 2026-12-28 for sentiment history, forecasts and the nowcast list.
-- **The article fields of the news feed.** The public API description gives no item schema
-  for `GET /api/news/articles`, and no article was available to look at; the feed reads
-  `title`, `teaser`, `url`, `sentiment`, `relevance`, `source` and a publication time, and
-  leaves blank what it does not find.
+- **A nowcast and a 10-day forecast with real data**, for the reason above; both are covered
+  by the offline tests and the stand-in API only.
 - **Signing in to the MCP server from the Workspace**, and the Agent answering from the
   widgets: the test stack had no route to `mcp.infotrie.com` and no model configured.
 - **The light theme**, in the Workspace itself.

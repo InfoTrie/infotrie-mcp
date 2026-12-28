@@ -75,8 +75,10 @@ async def resolve(request: Request, entity: str) -> str:
         return entity
     if not 2 <= len(entity) <= 100:
         raise HTTPException(400, "Give a ticker, a company name or an InfoTrie id such as c_84.")
-    found = await infotrie(request, "/api/companies/search", {"q": entity, "limit": 20})
-    results = [r for r in found.get("results", []) if r.get("nameid")]
+    # The route the InfoTrie MCP server's company_search uses. The newer listings search,
+    # /api/companies/search, answered no result for any query on 2026-12-28.
+    found = await infotrie(request, "/api/idata/search_company", {"query": entity})
+    results = [r for r in found.get("Result") or [] if r.get("nameid")]
     if not results:
         raise HTTPException(404, f"No InfoTrie company matches '{entity}'.")
     exact = [r for r in results if (r.get("ticker") or "").split(":")[0].upper() == entity.upper()]
@@ -277,7 +279,7 @@ async def sentiment_forecast_backtest(
 async def news(
     request: Request,
     entity: str = Query("AAPL"),
-    days: int = Query(3, ge=1, le=365),
+    days: int = Query(30, ge=1, le=365),
     count: int = Query(20, ge=1, le=50),
 ) -> list[dict[str, Any]]:
     """Latest articles about one entity, as a news feed."""

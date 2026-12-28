@@ -39,12 +39,12 @@ def upstream(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"message": "No API key found in request"})
     path = request.url.path
     q = request.url.params
-    if path == "/api/companies/search":
-        if q["q"] == "nothing":
-            return httpx.Response(200, json={"query": "nothing", "results": []})
-        return httpx.Response(200, json={"query": q["q"], "results": [
-            {"ticker": "AAPL:AV", "name": "Apple Inc", "nameid": "c_84"},
-            {"ticker": "AAPL:US", "name": "Apple Inc", "nameid": "c_84"},
+    if path == "/api/idata/search_company":
+        if q["query"] == "nothing":
+            return httpx.Response(200, json={"StatusCode": 200, "Result": []})
+        return httpx.Response(200, json={"StatusCode": 200, "Result": [
+            {"ticker": "AAPL:AV", "name": "Apple Inc", "nameid": "c_84", "exchange": "Vienna"},
+            {"ticker": "AAPL:US", "name": "Apple Inc", "nameid": "c_84", "exchange": "NASDAQ GS"},
         ]})
     if path == "/api/news/sentiment_history":
         if q["nameid"].startswith("in_"):
@@ -139,7 +139,7 @@ def test_sentiment_history_by_ticker(client):
 def test_sentiment_history_by_index_id_skips_the_search(client):
     rows = client.get("/sentiment_history", params={"entity": "in_9", "raw": "true"}).json()
     assert rows[0]["name"] == "S&P 500" and rows[0]["date"] == "2026-12-23"
-    assert all(r.url.path != "/api/companies/search" for r in seen)
+    assert all(r.url.path != "/api/idata/search_company" for r in seen)
     assert "timezone" not in seen[0].url.params
 
 

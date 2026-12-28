@@ -148,7 +148,7 @@
         "type": "number",
         "label": "Days back",
         "description": "1 to 365",
-        "value": 3
+        "value": 30
       },
       {
         "paramName": "count",
