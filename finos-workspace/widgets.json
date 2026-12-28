@@ -1,0 +1,162 @@
+{
+  "infotrie_sentiment_history": {
+    "name": "News sentiment history",
+    "description": "Daily news sentiment of a company, index, commodity, crypto currency or forex pair: mean, high, low, buzz and article volume per day. A day flagged no_articles had no article counted and is neutral by convention.",
+    "category": "InfoTrie",
+    "subCategory": "Sentiment",
+    "type": "table",
+    "endpoint": "sentiment_history",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 24, "h": 14 },
+    "mcp_tool": { "mcp_server": "infotrie", "tool_id": "news_sentiment_history" },
+    "params": [
+      { "paramName": "entity", "label": "Entity", "type": "text", "value": "AAPL", "description": "A ticker, a company name, or an InfoTrie id (c_84 company, in_9 index, cm_ commodity, cr_ crypto, fx_ forex)" },
+      { "paramName": "start_date", "label": "From", "type": "date", "value": "$currentDate-3M", "description": "First day" },
+      { "paramName": "end_date", "label": "To", "type": "date", "value": "$currentDate", "description": "Last day" }
+    ],
+    "data": {
+      "table": {
+        "enableCharts": true,
+        "showAll": true,
+        "chartView": { "enabled": true, "chartType": "line", "cellRangeCols": { "line": ["date", "sentiment", "high", "low"] } },
+        "columnsDefs": [
+          { "field": "date", "headerName": "Day", "cellDataType": "dateString", "chartDataType": "time", "pinned": "left" },
+          { "field": "name", "headerName": "Name", "cellDataType": "text", "chartDataType": "excluded" },
+          { "field": "sentiment", "headerName": "Sentiment", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "high", "headerName": "High", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "low", "headerName": "Low", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "buzz", "headerName": "Buzz", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "volume", "headerName": "Articles", "cellDataType": "number", "chartDataType": "series", "formatterFn": "int" },
+          { "field": "no_articles", "headerName": "No article", "cellDataType": "boolean", "chartDataType": "excluded" }
+        ]
+      }
+    }
+  },
+  "infotrie_sentiment_forecast": {
+    "name": "Sentiment forecast",
+    "description": "A company's news sentiment or buzz 1 to 10 days ahead, as five quantiles per day, after its recent history. A statistical estimate of news sentiment, not of price; not investment advice.",
+    "category": "InfoTrie",
+    "subCategory": "Forecasts",
+    "type": "table",
+    "endpoint": "sentiment_forecast",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 24, "h": 14 },
+    "mcp_tool": { "mcp_server": "infotrie", "tool_id": "company_forecast" },
+    "params": [
+      { "paramName": "entity", "label": "Company", "type": "text", "value": "AAPL", "description": "A ticker, a company name, or an InfoTrie company id (c_84)" },
+      { "paramName": "target", "label": "Target", "type": "text", "value": "sentiment", "description": "What is forecast", "options": [ { "label": "Sentiment", "value": "sentiment" }, { "label": "Buzz", "value": "buzz" } ] },
+      { "paramName": "horizon", "label": "Days ahead", "type": "number", "value": 10, "description": "1 to 10" }
+    ],
+    "data": {
+      "table": {
+        "enableCharts": true,
+        "showAll": true,
+        "chartView": { "enabled": true, "chartType": "line", "cellRangeCols": { "line": ["date", "value", "q05", "q50", "q95"] } },
+        "columnsDefs": [
+          { "field": "date", "headerName": "Day", "cellDataType": "dateString", "chartDataType": "time", "pinned": "left" },
+          { "field": "kind", "headerName": "Kind", "cellDataType": "text", "chartDataType": "excluded", "renderFn": "titleCase" },
+          { "field": "value", "headerName": "Observed", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "q05", "headerName": "5 %", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "q25", "headerName": "25 %", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "q50", "headerName": "Median", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "q75", "headerName": "75 %", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 },
+          { "field": "q95", "headerName": "95 %", "cellDataType": "number", "chartDataType": "series", "decimalPlaces": 2 }
+        ]
+      }
+    }
+  },
+  "infotrie_sentiment_forecast_backtest": {
+    "name": "Forecast backtest",
+    "description": "How the forecast model served for a company did on its rolling-origin backtest: skill against the naive baseline and coverage of the 50 % and 90 % bands.",
+    "category": "InfoTrie",
+    "subCategory": "Forecasts",
+    "type": "metric",
+    "endpoint": "sentiment_forecast_backtest",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 16, "h": 5 },
+    "params": [
+      { "paramName": "entity", "label": "Company", "type": "text", "value": "AAPL", "description": "A ticker, a company name, or an InfoTrie company id (c_84)" },
+      { "paramName": "target", "label": "Target", "type": "text", "value": "sentiment", "description": "What is forecast", "options": [ { "label": "Sentiment", "value": "sentiment" }, { "label": "Buzz", "value": "buzz" } ] }
+    ]
+  },
+  "infotrie_news": {
+    "name": "Latest news",
+    "description": "The newest articles about a company, index, commodity, crypto currency or forex pair, each with its sentiment and a link to the publisher.",
+    "category": "InfoTrie",
+    "subCategory": "News",
+    "type": "newsfeed",
+    "endpoint": "news",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 16, "h": 18 },
+    "mcp_tool": { "mcp_server": "infotrie", "tool_id": "news_articles" },
+    "params": [
+      { "paramName": "entity", "label": "Entity", "type": "text", "value": "AAPL", "description": "A ticker, a company name, or an InfoTrie id" },
+      { "paramName": "days", "label": "Days back", "type": "number", "value": 3, "description": "1 to 365" },
+      { "paramName": "count", "label": "Articles", "type": "number", "value": 20, "description": "1 to 50" }
+    ]
+  },
+  "infotrie_nowcasts": {
+    "name": "Macro nowcasts served",
+    "description": "The macro nowcasts InfoTrie serves: GDP, inflation, unemployment and payrolls, by country, with the indicators each one reads.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "table",
+    "endpoint": "nowcasts",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 24, "h": 10 },
+    "mcp_tool": { "mcp_server": "infotrie", "tool_id": "nowcasts_list" },
+    "params": [
+      { "paramName": "country", "label": "Country", "type": "text", "value": "", "description": "Two-letter code such as US, or EU for the euro area; empty for all" }
+    ],
+    "data": {
+      "table": {
+        "showAll": true,
+        "columnsDefs": [
+          { "field": "key", "headerName": "Key", "cellDataType": "text", "pinned": "left" },
+          { "field": "country", "headerName": "Country", "cellDataType": "text" },
+          { "field": "target", "headerName": "Target", "cellDataType": "text" },
+          { "field": "frequency", "headerName": "Frequency", "cellDataType": "text", "renderFn": "titleCase" },
+          { "field": "indicators", "headerName": "Indicators", "cellDataType": "text" }
+        ]
+      }
+    }
+  },
+  "infotrie_nowcast": {
+    "name": "Macro nowcast",
+    "description": "The nowcast of the period not yet published for one target: median, 90 % interval and the model served. A statistical estimate, not the figure that will be published.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "metric",
+    "endpoint": "nowcast",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 16, "h": 5 },
+    "mcp_tool": { "mcp_server": "infotrie", "tool_id": "nowcast_get" },
+    "params": [
+      { "paramName": "key", "label": "Nowcast", "type": "endpoint", "optionsEndpoint": "nowcast_options", "value": "us-cpi", "description": "The nowcast to show" }
+    ]
+  },
+  "infotrie_nowcast_contributions": {
+    "name": "Nowcast contributions",
+    "description": "What each indicator adds to a macro nowcast, and how many months of it are already published.",
+    "category": "InfoTrie",
+    "subCategory": "Macro",
+    "type": "table",
+    "endpoint": "nowcast_contributions",
+    "source": ["InfoTrie"],
+    "gridData": { "w": 16, "h": 8 },
+    "params": [
+      { "paramName": "key", "label": "Nowcast", "type": "endpoint", "optionsEndpoint": "nowcast_options", "value": "us-cpi", "description": "The nowcast to show" }
+    ],
+    "data": {
+      "table": {
+        "showAll": true,
+        "columnsDefs": [
+          { "field": "indicator", "headerName": "Indicator", "cellDataType": "text", "pinned": "left" },
+          { "field": "estimate", "headerName": "Estimate", "cellDataType": "number", "decimalPlaces": 3 },
+          { "field": "slope", "headerName": "Slope", "cellDataType": "number", "decimalPlaces": 3 },
+          { "field": "months_known", "headerName": "Months known", "cellDataType": "number", "formatterFn": "int" }
+        ]
+      }
+    }
+  }
+}

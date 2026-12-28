@@ -1,0 +1,55 @@
+[
+  {
+    "name": "InfoTrie news sentiment",
+    "description": "Daily news sentiment, its forecast with a published backtest, the latest articles and macro nowcasts, from the InfoTrie API. Statistical estimates, not investment advice.",
+    "allowCustomization": true,
+    "tabs": {
+      "sentiment": {
+        "id": "sentiment",
+        "name": "Sentiment",
+        "layout": [
+          { "i": "infotrie_sentiment_history", "x": 0, "y": 0, "w": 24, "h": 14 },
+          { "i": "infotrie_news", "x": 24, "y": 0, "w": 16, "h": 33 },
+          { "i": "infotrie_sentiment_forecast_backtest", "x": 0, "y": 14, "w": 24, "h": 5 },
+          { "i": "infotrie_sentiment_forecast", "x": 0, "y": 19, "w": 24, "h": 14 }
+        ]
+      },
+      "macro": {
+        "id": "macro",
+        "name": "Macro nowcasts",
+        "layout": [
+          { "i": "infotrie_nowcast", "x": 0, "y": 0, "w": 20, "h": 5 },
+          { "i": "infotrie_nowcast_contributions", "x": 20, "y": 0, "w": 20, "h": 10 },
+          { "i": "infotrie_nowcasts", "x": 0, "y": 10, "w": 40, "h": 12 }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "name": "Group 1",
+        "type": "param",
+        "paramName": "entity",
+        "defaultValue": "AAPL",
+        "widgetIds": [
+          "infotrie_sentiment_history",
+          "infotrie_news",
+          "infotrie_sentiment_forecast_backtest",
+          "infotrie_sentiment_forecast"
+        ]
+      },
+      {
+        "name": "Group 2",
+        "type": "param",
+        "paramName": "key",
+        "defaultValue": "us-cpi",
+        "widgetIds": ["infotrie_nowcast", "infotrie_nowcast_contributions"]
+      }
+    ],
+    "prompts": [
+      "Describe how news sentiment on this company moved over the period shown, and name the days with no article.",
+      "Which articles in the feed line up with the largest daily change in sentiment?",
+      "How reliable is the sentiment forecast shown, judging by its backtest against the naive baseline?",
+      "What is the current nowcast and which indicator contributes most to it?"
+    ]
+  }
+]
